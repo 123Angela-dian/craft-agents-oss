@@ -540,6 +540,10 @@ async function resolveToolDisplayMeta(
       const internalMcpServers: Record<string, Record<string, string>> = {
         'session': {
           'SubmitPlan': 'Submit Plan',
+          'invoice_extract': 'Invoice Extract',
+          'invoice_extract_batch': 'Batch Invoice Extract',
+          'invoice_export_csv': 'Invoice Export CSV',
+          'invoice_export_excel': 'Invoice Export Excel',
           'call_llm': 'LLM Query',
           'config_validate': 'Validate Config',
           'skill_validate': 'Validate Skill',

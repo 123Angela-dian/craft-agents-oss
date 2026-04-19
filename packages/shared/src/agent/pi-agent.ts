@@ -96,6 +96,12 @@ import { extractWorkspaceSlug } from '../utils/workspace.ts';
 // LLM tool types
 import { LLM_QUERY_TIMEOUT_MS, type LLMQueryRequest, type LLMQueryResult } from './llm-tool.ts';
 import { executeBrowserToolCommand } from './browser-tool-runtime.ts';
+import {
+  runInvoiceBatchExtraction,
+  runInvoiceCsvExport,
+  runInvoiceExcelExport,
+  runInvoiceExtraction,
+} from './invoice-tool.ts';
 import { saveBinaryResponse } from '../utils/binary-detection.ts';
 
 // ============================================================
@@ -104,6 +110,10 @@ import { saveBinaryResponse } from '../utils/binary-detection.ts';
 
 /** Backend-executed session tools currently supported by PiAgent. */
 export const PI_BACKEND_SESSION_TOOL_NAMES = new Set<string>([
+  'invoice_extract',
+  'invoice_extract_batch',
+  'invoice_export_csv',
+  'invoice_export_excel',
   'call_llm',
   'spawn_session',
   'browser_tool',
@@ -1323,6 +1333,79 @@ export class PiAgent extends BaseAgent {
     args: Record<string, unknown>,
   ): Promise<{ content: string; isError: boolean }> {
     try {
+      if (toolName === 'invoice_extract') {
+        const sessionPath = getSessionPath(this.config.workspace.rootPath, this._sessionId);
+        const result = await runInvoiceExtraction(
+          { pdfPath: String(args.pdfPath || '') },
+          {
+            sessionPath,
+            getQueryFn: () => (request) => this.queryLlm(request),
+          },
+        );
+
+        return {
+          content: result.content.map(item => item.text).join('\n'),
+          isError: !!result.isError,
+        };
+      }
+
+      if (toolName === 'invoice_extract_batch') {
+        const sessionPath = getSessionPath(this.config.workspace.rootPath, this._sessionId);
+        const pdfPaths = Array.isArray(args.pdfPaths)
+          ? args.pdfPaths.map(value => String(value))
+          : [];
+        const result = await runInvoiceBatchExtraction(
+          { pdfPaths },
+          {
+            sessionPath,
+            getQueryFn: () => (request) => this.queryLlm(request),
+          },
+        );
+
+        return {
+          content: result.content.map(item => item.text).join('\n'),
+          isError: !!result.isError,
+        };
+      }
+
+      if (toolName === 'invoice_export_csv') {
+        const sessionPath = getSessionPath(this.config.workspace.rootPath, this._sessionId);
+        const result = await runInvoiceCsvExport(
+          {
+            resultsJson: String(args.resultsJson || ''),
+            outputPath: typeof args.outputPath === 'string' ? args.outputPath : undefined,
+          },
+          {
+            sessionPath,
+            getQueryFn: () => (request) => this.queryLlm(request),
+          },
+        );
+
+        return {
+          content: result.content.map(item => item.text).join('\n'),
+          isError: !!result.isError,
+        };
+      }
+
+      if (toolName === 'invoice_export_excel') {
+        const sessionPath = getSessionPath(this.config.workspace.rootPath, this._sessionId);
+        const result = await runInvoiceExcelExport(
+          {
+            resultsJson: String(args.resultsJson || ''),
+            outputPath: typeof args.outputPath === 'string' ? args.outputPath : undefined,
+          },
+          {
+            sessionPath,
+            getQueryFn: () => (request) => this.queryLlm(request),
+          },
+        );
+
+        return {
+          content: result.content.map(item => item.text).join('\n'),
+          isError: !!result.isError,
+        };
+      }
+
       // call_llm uses the shared pre-execution pipeline from BaseAgent
       if (toolName === 'call_llm') {
         try {

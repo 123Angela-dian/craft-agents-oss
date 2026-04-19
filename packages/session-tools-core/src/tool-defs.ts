@@ -85,6 +85,19 @@ export const CredentialPromptSchema = z.object({
   passwordRequired: z.boolean().optional().describe('For basic auth: whether password is required'),
 });
 
+export const InvoiceExtractSchema = z.object({
+  pdfPath: z.string().describe('Absolute or session-relative path to the invoice PDF file'),
+});
+
+export const InvoiceExtractBatchSchema = z.object({
+  pdfPaths: z.array(z.string()).min(1).max(20).describe('Absolute or session-relative paths to the invoice PDF files'),
+});
+
+export const InvoiceExportSchema = z.object({
+  resultsJson: z.string().describe('JSON string returned by invoice_extract or invoice_extract_batch'),
+  outputPath: z.string().optional().describe('Optional absolute or session-relative output path or prefix'),
+});
+
 export const CallLlmSchema = z.object({
   prompt: z.string().describe('Instructions for the LLM'),
   attachments: z.array(z.union([
@@ -403,6 +416,30 @@ Examples:
 - \`close\` — close and destroy the browser window
 - \`hide\` — hide the window while preserving state`,
 
+  invoice_extract: `Extract structured invoice fields from a PDF invoice.
+
+Use this when a user uploads one invoice PDF and wants JSON output. The tool extracts
+machine-readable PDF text, then runs schema-constrained extraction and returns the
+normalized JSON object.`,
+
+  invoice_extract_batch: `Extract structured invoice fields from multiple invoice PDFs in parallel.
+
+Use this when a user uploads multiple invoice PDFs and wants a JSON array. Each PDF
+is processed independently through the same machine-readable text extraction and
+schema-constrained invoice parsing pipeline as invoice_extract.`,
+
+  invoice_export_csv: `Export normalized invoice extraction results to CSV files.
+
+Creates two CSV files from invoice_extract or invoice_extract_batch output:
+- invoices: one row per invoice
+- items: one row per invoice item`,
+
+  invoice_export_excel: `Export normalized invoice extraction results to a single Excel workbook.
+
+Creates one .xlsx workbook from invoice_extract or invoice_extract_batch output with two sheets:
+- invoices
+- items`,
+
   call_llm: `Invoke a secondary LLM for focused subtasks. Use for:
 - Cost optimization: use a smaller model for simple tasks (summarization, classification)
 - Structured output: JSON schema compliance via prompt instructions
@@ -513,6 +550,10 @@ export const SESSION_TOOL_DEFS: SessionToolDef[] = [
   { name: 'script_sandbox', description: TOOL_DESCRIPTIONS.script_sandbox, inputSchema: ScriptSandboxSchema, executionMode: 'registry', safeMode: 'allow', handler: handleScriptSandbox },
   { name: 'render_template', description: TOOL_DESCRIPTIONS.render_template, inputSchema: RenderTemplateSchema, executionMode: 'registry', safeMode: 'allow', handler: handleRenderTemplate },
   { name: 'send_developer_feedback', description: TOOL_DESCRIPTIONS.send_developer_feedback, inputSchema: SendDeveloperFeedbackSchema, executionMode: 'registry', safeMode: 'allow', handler: handleSendDeveloperFeedback },
+  { name: 'invoice_extract', description: TOOL_DESCRIPTIONS.invoice_extract, inputSchema: InvoiceExtractSchema, executionMode: 'backend', safeMode: 'allow', readOnly: true, handler: null },
+  { name: 'invoice_extract_batch', description: TOOL_DESCRIPTIONS.invoice_extract_batch, inputSchema: InvoiceExtractBatchSchema, executionMode: 'backend', safeMode: 'allow', readOnly: true, handler: null },
+  { name: 'invoice_export_csv', description: TOOL_DESCRIPTIONS.invoice_export_csv, inputSchema: InvoiceExportSchema, executionMode: 'backend', safeMode: 'block', handler: null },
+  { name: 'invoice_export_excel', description: TOOL_DESCRIPTIONS.invoice_export_excel, inputSchema: InvoiceExportSchema, executionMode: 'backend', safeMode: 'block', handler: null },
   { name: 'call_llm', description: TOOL_DESCRIPTIONS.call_llm, inputSchema: CallLlmSchema, executionMode: 'backend', safeMode: 'allow', readOnly: true, handler: null },
   { name: 'spawn_session', description: TOOL_DESCRIPTIONS.spawn_session, inputSchema: SpawnSessionSchema, executionMode: 'backend', safeMode: 'block', handler: null },
   // Browser tool (backend-specific — requires BrowserPaneManager in Electron)

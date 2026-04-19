@@ -32,6 +32,12 @@ import {
   type AuthRequest,
 } from '@craft-agent/session-tools-core';
 import { createLLMTool, type LLMQueryRequest, type LLMQueryResult } from './llm-tool.ts';
+import {
+  createInvoiceBatchTool,
+  createInvoiceCsvExportTool,
+  createInvoiceExcelExportTool,
+  createInvoiceTool,
+} from './invoice-tool.ts';
 import { createSpawnSessionTool, type SpawnSessionFn } from './spawn-session-tool.ts';
 import { createBrowserTools, type BrowserPaneFns } from './browser-tools.ts';
 import { FEATURE_FLAGS } from '../feature-flags.ts';
@@ -75,6 +81,10 @@ import { attachSessionSelfManagementBindings } from './session-self-management-b
 
 /** Backend-executed session tools currently supported by the Claude adapter layer. */
 export const CLAUDE_BACKEND_SESSION_TOOL_NAMES = new Set<string>([
+  'invoice_extract',
+  'invoice_extract_batch',
+  'invoice_export_csv',
+  'invoice_export_excel',
   'call_llm',
   'spawn_session',
   'browser_tool',
@@ -265,8 +275,51 @@ export function getSessionScopedTools(
       .filter(def => def.handler !== null) // Skip backend-specific tools (call_llm)
       .map(def => registryTool(def.name, def.inputSchema.shape));
 
-    // Add call_llm — backend-specific (not in registry handler)
     const sessionPath = getSessionPath(workspaceRootPath, sessionId);
+
+    // Add invoice_extract — backend-specific (not in registry handler)
+    tools.push(
+      createInvoiceTool({
+        sessionPath,
+        getQueryFn: () => {
+          const callbacks = getSessionScopedToolCallbacks(sessionId);
+          return callbacks?.queryFn;
+        },
+      }),
+    );
+
+    // Add invoice_extract_batch — backend-specific (not in registry handler)
+    tools.push(
+      createInvoiceBatchTool({
+        sessionPath,
+        getQueryFn: () => {
+          const callbacks = getSessionScopedToolCallbacks(sessionId);
+          return callbacks?.queryFn;
+        },
+      }),
+    );
+
+    tools.push(
+      createInvoiceCsvExportTool({
+        sessionPath,
+        getQueryFn: () => {
+          const callbacks = getSessionScopedToolCallbacks(sessionId);
+          return callbacks?.queryFn;
+        },
+      }),
+    );
+
+    tools.push(
+      createInvoiceExcelExportTool({
+        sessionPath,
+        getQueryFn: () => {
+          const callbacks = getSessionScopedToolCallbacks(sessionId);
+          return callbacks?.queryFn;
+        },
+      }),
+    );
+
+    // Add call_llm — backend-specific (not in registry handler)
     tools.push(
       createLLMTool({
         sessionId,
